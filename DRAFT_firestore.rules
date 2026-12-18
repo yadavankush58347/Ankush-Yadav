@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'yadavankush58347@gmail.com' ||
+        request.auth.token.email == 'ay9480122@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        isBootstrappedAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidChatbotSettings(data) {
+      return data.keys().hasAll(['enabled', 'botName', 'subtitle', 'welcomeMessage', 'suggestedQuestions', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['enabled', 'botName', 'subtitle', 'welcomeMessage', 'suggestedQuestions', 'updatedAt', 'updatedBy'])
+        && data.enabled is bool
+        && data.botName is string && data.botName.size() >= 2 && data.botName.size() <= 60
+        && data.subtitle is string && data.subtitle.size() >= 2 && data.subtitle.size() <= 100
+        && data.welcomeMessage is string && data.welcomeMessage.size() >= 10 && data.welcomeMessage.size() <= 500
+        && data.suggestedQuestions is list && data.suggestedQuestions.size() >= 1 && data.suggestedQuestions.size() <= 6
+        && data.suggestedQuestions[0] is string && data.suggestedQuestions[0].size() <= 120
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidFaqItem(data) {
+      return data.keys().hasAll(['question', 'answer', 'category', 'active', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['question', 'answer', 'category', 'active', 'updatedAt', 'updatedBy'])
+        && data.question is string && data.question.size() >= 3 && data.question.size() <= 200
+        && data.answer is string && data.answer.size() >= 5 && data.answer.size() <= 1500
+        && data.category is string && data.category in ['Meta Ads', 'Social Media', 'Instagram', 'Lead Generation', 'Strategy', 'General']
+        && data.active is bool
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidLeadBase(data) {
+      return data.keys().hasAll(['name', 'businessName', 'phone', 'service', 'city', 'requirements', 'source', 'status', 'consentGiven', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'businessName', 'phone', 'service', 'city', 'requirements', 'source', 'status', 'consentGiven', 'notes', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 120
+        && data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 16 && data.phone.matches('^[+]?[0-9]{10,15}$')
+        && data['service'] is string && data['service'].size() >= 2 && data['service'].size() <= 100
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.requirements is string && data.requirements.size() >= 5 && data.requirements.size() <= 1000
+        && data.source is string && data.source in ['chatbot', 'website_form']
+        && data.status is string && data.status in ['new', 'contacted', 'qualified', 'converted', 'archived']
+        && data.consentGiven is bool && data.consentGiven == true
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+    }
+
+    function isValidLeadCreate(data) {
+      return isValidLeadBase(data)
+        && data.status == 'new'
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLeadUpdate(data) {
+      return isValidLeadBase(data)
+        && data.createdAt == existing().createdAt
+        && data.source == existing().source
+        && data.updatedAt == request.time;
+    }
+
+    function isValidChatLog(data) {
+      return data.keys().hasAll(['sessionId', 'userMessage', 'assistantReply', 'languageHint', 'createdAt'])
+        && data.keys().hasOnly(['sessionId', 'userMessage', 'assistantReply', 'languageHint', 'createdAt'])
+        && isValidId(data.sessionId)
+        && data.sessionId.size() >= 12 && data.sessionId.size() <= 80
+        && data.userMessage is string && data.userMessage.size() >= 1 && data.userMessage.size() <= 600
+        && data.assistantReply is string && data.assistantReply.size() >= 1 && data.assistantReply.size() <= 2000
+        && data.languageHint is string && data.languageHint in ['en', 'hi', 'hinglish', 'auto']
+        && data.createdAt == request.time;
+    }
+
+    // 4. Collection Rules
+
+    // Public chatbot UI configuration (/settings/chatbot)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'chatbot';
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && settingId == 'chatbot' && isAdmin() && isValidChatbotSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Verified agency FAQs (/faqs/{faqId})
+    match /faqs/{faqId} {
+      allow get: if isValidId(faqId);
+      allow list: if isAdmin() || existing().active == true;
+      allow create, update: if isValidId(faqId) && isAdmin() && isValidFaqItem(incoming());
+      allow delete: if isValidId(faqId) && isAdmin();
+    }
+
+    // Leads CRM (/leads/{leadId}) - Strict PII Isolation
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) && isValidLeadCreate(incoming());
+      allow update: if isValidId(leadId) && isAdmin() && isValidLeadUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    // Conversation Logs (/chat_logs/{logId}) - Append-only for visitors, Admin-only read/delete
+    match /chat_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isValidChatLog(incoming());
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Admins Registry (/admins/{uid})
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isEmailVerified() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

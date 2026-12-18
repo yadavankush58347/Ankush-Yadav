@@ -1,0 +1,8 @@
+{
+  "name": "Ankush Digital Marketing",
+  "description": "Ankush Digital Marketing agency website with ANKUSH AI multilingual assistant, Cloud Firestore lead capture, and secure Admin Panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

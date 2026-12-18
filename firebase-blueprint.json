@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "ChatbotSettings": {
+      "title": "ChatbotSettings",
+      "description": "Publicly readable configuration for the ANKUSH AI chatbot widget, editable only by authorized admins.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the floating ANKUSH AI chatbot is active on public pages."
+        },
+        "botName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Display name of the chatbot."
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Subtitle shown beneath the chatbot name."
+        },
+        "welcomeMessage": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500,
+          "description": "Initial greeting displayed when a visitor opens the chat."
+        },
+        "suggestedQuestions": {
+          "type": "string",
+          "description": "Array of up to 6 quick-reply question prompts (validated as bounded list in Firestore rules)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID or email of the admin who last updated settings."
+        }
+      },
+      "required": ["enabled", "botName", "subtitle", "welcomeMessage", "suggestedQuestions", "updatedAt", "updatedBy"]
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "Verified agency knowledge base and FAQ entry managed by admins and used to ground ANKUSH AI.",
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Meta Ads", "Social Media", "Instagram", "Lead Generation", "Strategy", "General"],
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["question", "answer", "category", "active", "updatedAt", "updatedBy"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Captured prospective client inquiry with PII, consent, and CRM status. Write-only create for visitors; read/update/delete strictly for admins.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 16,
+          "pattern": "^[+]?[0-9]{10,15}$"
+        },
+        "service": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "requirements": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "source": {
+          "type": "string",
+          "enum": ["chatbot", "website_form"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "qualified", "converted", "archived"]
+        },
+        "consentGiven": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "businessName", "phone", "service", "city", "requirements", "source", "status", "consentGiven", "createdAt", "updatedAt"]
+    },
+    "ChatLog": {
+      "title": "ChatLog",
+      "description": "Individual conversation turn summary logged for admin review. Append-only by visitors; read/delete strictly by admins.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userMessage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "assistantReply": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "languageHint": {
+          "type": "string",
+          "enum": ["en", "hi", "hinglish", "auto"]
+        },
+        "detectedService": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "sentiment": {
+          "type": "string",
+          "enum": ["positive", "neutral", "negative"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sessionId", "userMessage", "assistantReply", "languageHint", "detectedService", "sentiment", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin record granting access to leads, chat logs, and chatbot configuration.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/ChatbotSettings"
+      },
+      "description": "Stores public chatbot configuration at /settings/chatbot."
+    },
+    "/faqs/{faqId}": {
+      "schema": {
+        "$ref": "#/entities/FaqItem"
+      },
+      "description": "Stores verified agency FAQs and knowledge items."
+    },
+    "/leads/{leadId}": {
+      "schema": {
+        "$ref": "#/entities/Lead"
+      },
+      "description": "Stores prospective client leads submitted via chatbot or website form."
+    },
+    "/chat_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/ChatLog"
+      },
+      "description": "Stores anonymized chatbot Q&A turns for admin review."
+    },
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Stores authorized admin UIDs."
+    }
+  }
+}
